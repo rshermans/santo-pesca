@@ -4,12 +4,36 @@ import { QuizModal } from "@/components/QuizModal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useQuestions, useHighScores, useSubmitScore } from "@/hooks/use-game-api";
-import { Loader2, Trophy, Play, RotateCcw, Anchor } from "lucide-react";
+import { Loader2, Trophy, Play, RotateCcw, Anchor, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import confetti from "canvas-confetti";
 import { Input } from "@/components/ui/input";
 
 type GameState = 'menu' | 'playing' | 'paused' | 'quiz' | 'gameover';
+
+/** Fisher-Yates shuffle — returns a new shuffled array */
+function shuffleArray<T>(arr: T[]): T[] {
+  const shuffled = [...arr];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+const PHASES = [
+  { name: 'Capítulo I — O Exórdio', scoreThreshold: 0 },
+  { name: 'Capítulo II — As Virtudes', scoreThreshold: 150 },
+  { name: 'Capítulo III — Os Vícios', scoreThreshold: 350 },
+  { name: 'Capítulo IV — A Peroração', scoreThreshold: 600 },
+];
+
+function getCurrentPhaseName(score: number) {
+  for (let i = PHASES.length - 1; i >= 0; i--) {
+    if (score >= PHASES[i].scoreThreshold) return PHASES[i].name;
+  }
+  return PHASES[0].name;
+}
 
 export default function Game() {
   const [gameState, setGameState] = useState<GameState>('menu');
@@ -19,7 +43,7 @@ export default function Game() {
   const [usedQuestionIds, setUsedQuestionIds] = useState<number[]>([]);
   const [playerName, setPlayerName] = useState("");
   const [showInstructions, setShowInstructions] = useState(false);
-  
+
   const { data: questions, isLoading: isLoadingQuestions } = useQuestions();
   const { data: highScores, isLoading: isLoadingScores } = useHighScores();
   const submitScore = useSubmitScore();
@@ -54,15 +78,21 @@ export default function Game() {
 
   const handleQuizTrigger = () => {
     if (!questions || questions.length === 0) return;
-    
+
     // Filter out used questions
     const availableQuestions = questions.filter(q => !usedQuestionIds.includes(q.id));
-    
-    // If all questions used, reset or just pick from all
+
+    // If all questions used, reset pool
     const sourcePool = availableQuestions.length > 0 ? availableQuestions : questions;
     const randomQ = sourcePool[Math.floor(Math.random() * sourcePool.length)];
-    
-    setCurrentQuestion(randomQ);
+
+    // Shuffle options so correct answer isn't always first
+    const shuffledQuestion = {
+      ...randomQ,
+      options: shuffleArray(randomQ.options),
+    };
+
+    setCurrentQuestion(shuffledQuestion);
     setUsedQuestionIds(prev => [...prev, randomQ.id]);
     setGameState('quiz');
   };
@@ -72,7 +102,7 @@ export default function Game() {
       setScore(prev => prev + points);
       toast({
         title: "Correto!",
-        description: `Ganhaste ${points} pontos de sabedoria!`,
+        description: `Ganhaste ${points} Luzes da Consciência!`,
         className: "bg-green-100 border-green-500",
       });
       confetti({
@@ -122,10 +152,14 @@ export default function Game() {
       {gameState !== 'menu' && (
         <div className="absolute top-0 left-0 w-full p-4 flex justify-between items-start z-10 pointer-events-none">
           <Card className="bg-wood text-[#F5E6D3] border-amber-900/50 p-4 shadow-xl pointer-events-auto min-w-[150px]">
-            <div className="text-xs uppercase tracking-wider opacity-70">Pontuação</div>
+            <div className="text-xs uppercase tracking-wider opacity-70">Luz da Consciência</div>
             <div className="text-3xl font-display font-bold text-[#FFD700]">{score}</div>
+            <div className="flex items-center gap-1 mt-1">
+              <BookOpen className="w-3 h-3 text-[#FFD700]/70" />
+              <span className="text-[10px] text-[#FFD700]/70 uppercase tracking-wider">{getCurrentPhaseName(score)}</span>
+            </div>
           </Card>
-          
+
           <Card className={`p-4 shadow-xl pointer-events-auto min-w-[100px] border-2 ${timeLeft < 30 ? 'bg-red-900/80 border-red-500 animate-pulse' : 'bg-blue-900/80 border-blue-500'}`}>
             <div className="text-xs uppercase tracking-wider text-white/70">Tempo</div>
             <div className="text-3xl font-mono font-bold text-white">
@@ -136,8 +170,8 @@ export default function Game() {
       )}
 
       {/* Main Game Layer */}
-      <GameCanvas 
-        onScore={handleScore} 
+      <GameCanvas
+        onScore={handleScore}
         onGameOver={() => setGameState('gameover')}
         onQuizTrigger={handleQuizTrigger}
         isPaused={gameState !== 'playing'}
@@ -145,8 +179,8 @@ export default function Game() {
       />
 
       {/* Quiz Modal Overlay */}
-      <QuizModal 
-        isOpen={gameState === 'quiz'} 
+      <QuizModal
+        isOpen={gameState === 'quiz'}
         question={currentQuestion}
         onAnswer={handleQuizAnswer}
       />
@@ -164,17 +198,17 @@ export default function Game() {
             <div className="text-center space-y-6 relative z-10">
               <Anchor className="w-16 h-16 mx-auto text-primary" />
               <h1 className="text-5xl font-display font-black text-[#5D4037] tracking-tight">
-                Sermão aos Peixes
+                Tribunal do Mar
               </h1>
               <p className="text-xl font-hand text-muted-foreground max-w-lg mx-auto">
-                Ajuda Santo António a pescar as virtudes e evitar os vícios.
+                Uma viagem alegórica pelo Sermão aos Peixes. Pesca as virtudes, foge dos vícios.
               </p>
-              
+
               <div className="max-w-md mx-auto space-y-4">
                 <div className="space-y-2 text-left">
                   <label className="text-sm font-bold text-[#5D4037] uppercase tracking-wider ml-1">O teu nome</label>
-                  <Input 
-                    placeholder="Nome do Pescador" 
+                  <Input
+                    placeholder="Nome do Pescador"
                     className="bg-white/60 border-[#5D4037]/20 text-lg py-6 focus:ring-primary/20"
                     value={playerName}
                     onChange={(e) => setPlayerName(e.target.value)}
@@ -183,8 +217,8 @@ export default function Game() {
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  <Button 
-                    size="sm" 
+                  <Button
+                    size="sm"
                     onClick={startGame}
                     disabled={!playerName.trim()}
                     className="bg-primary hover:bg-primary/90 text-lg px-6 py-4 rounded-lg font-display shadow-md hover:translate-y-[-1px] transition-all w-full min-h-0 h-12"
@@ -193,7 +227,7 @@ export default function Game() {
                     Iniciar Pesca
                   </Button>
 
-                  <Button 
+                  <Button
                     variant="outline"
                     onClick={() => setShowInstructions(!showInstructions)}
                     className="border-[#5D4037]/20 text-[#5D4037] hover:bg-white/40"
@@ -253,18 +287,22 @@ export default function Game() {
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 backdrop-blur-md">
           <Card className="max-w-md w-full bg-wood text-[#F5E6D3] border-amber-900 p-8 shadow-2xl text-center space-y-6">
             <Trophy className="w-20 h-20 mx-auto text-[#FFD700] drop-shadow-lg" />
-            
+
             <div>
-              <h2 className="text-4xl font-display font-bold text-white mb-2">Fim da Pescaria!</h2>
+              <h2 className="text-4xl font-display font-bold text-white mb-2">O Sermão Terminou...</h2>
               <div className="text-6xl font-bold font-mono text-[#FFD700] my-4 drop-shadow-md">
                 {score}
               </div>
-              <p className="text-white/70 font-hand text-lg">Pontos acumulados por {playerName}</p>
+              <p className="text-white/70 font-hand text-lg">Luzes da Consciência despertadas por {playerName}</p>
+              <p className="text-white/50 text-sm mt-2 flex items-center justify-center gap-1">
+                <BookOpen className="w-4 h-4" />
+                Alcançaste: {getCurrentPhaseName(score)}
+              </p>
             </div>
 
             <div className="pt-4">
-              <Button 
-                variant="secondary" 
+              <Button
+                variant="secondary"
                 onClick={() => setGameState('menu')}
                 className="w-full h-12 text-lg font-bold"
               >

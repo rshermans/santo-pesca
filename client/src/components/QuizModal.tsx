@@ -1,13 +1,13 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { QuestionResponse } from "@shared/routes";
+import { type Question } from "../lib/data";
 import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface QuizModalProps {
   isOpen: boolean;
-  question: QuestionResponse | null;
+  question: Question | null;
   onAnswer: (isCorrect: boolean, points: number) => void;
 }
 
@@ -25,9 +25,10 @@ export function QuizModal({ isOpen, question, onAnswer }: QuizModalProps) {
   const handleSubmit = () => {
     if (!selectedOption) return;
     setHasSubmitted(true);
-    
+
+    // Check answer correctness
     const isCorrect = selectedOption === question.correctAnswer;
-    
+
     // Delay closing to show result
     setTimeout(() => {
       onAnswer(isCorrect, question.points);
@@ -58,9 +59,9 @@ export function QuizModal({ isOpen, question, onAnswer }: QuizModalProps) {
             {question.options?.map((option, idx) => {
               const isSelected = selectedOption === option;
               const isCorrect = option === question.correctAnswer;
-              
+
               let buttonStyle = "bg-white/10 hover:bg-white/20 text-[#F5E6D3] border-transparent";
-              
+
               if (hasSubmitted) {
                 if (isCorrect) buttonStyle = "bg-green-600/80 text-white border-green-400";
                 else if (isSelected && !isCorrect) buttonStyle = "bg-red-600/80 text-white border-red-400";
@@ -87,13 +88,13 @@ export function QuizModal({ isOpen, question, onAnswer }: QuizModalProps) {
 
           <AnimatePresence>
             {selectedOption && !hasSubmitted && (
-              <motion.div 
-                initial={{ opacity: 0, y: 10 }} 
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
               >
-                <Button 
-                  onClick={handleSubmit} 
+                <Button
+                  onClick={handleSubmit}
                   className="w-full bg-[#FFD700] text-amber-900 hover:bg-[#FFC107] font-bold text-lg shadow-lg hover:scale-[1.02] transition-transform"
                 >
                   Confirmar Resposta
